@@ -47,3 +47,39 @@ get_integer_missing_test() ->
     Name = "HOOKPOST_TEST_MISSING_INT_VAR",
     os:unsetenv(Name),
     ?assertError({missing_env, Name}, hookpost_env:get_integer(Name)).
+
+get_empty_env_returns_empty_string_test() ->
+    Name = "HOOKPOST_TEST_EMPTY_VAR",
+    os:putenv(Name, ""),
+    try
+        ?assertEqual("", hookpost_env:get(Name))
+    after
+        os:unsetenv(Name)
+    end.
+
+get_integer_empty_string_test() ->
+    Name = "HOOKPOST_TEST_EMPTY_INT_VAR",
+    os:putenv(Name, ""),
+    try
+        ?assertError(badarg, hookpost_env:get_integer(Name))
+    after
+        os:unsetenv(Name)
+    end.
+
+get_integer_float_string_test() ->
+    Name = "HOOKPOST_TEST_FLOAT_INT_VAR",
+    os:putenv(Name, "3.14"),
+    try
+        ?assertError(badarg, hookpost_env:get_integer(Name))
+    after
+        os:unsetenv(Name)
+    end.
+
+get_integer_whitespace_test() ->
+    Name = "HOOKPOST_TEST_WS_INT_VAR",
+    os:putenv(Name, " 42"),
+    try
+        ?assertError(badarg, hookpost_env:get_integer(Name))
+    after
+        os:unsetenv(Name)
+    end.
