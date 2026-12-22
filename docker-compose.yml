@@ -15,5 +15,16 @@ services:
             timeout: 3s
             retries: 10
 
+    migrate:
+        image: ghcr.io/amacneil/dbmate:2
+        command: ["--no-dump-schema", "up"]
+        environment:
+          DATABASE_URL: postgres://hookpost:hookpost@postgres:5432/hookpost?sslmode=disable
+        volumes:
+          - ./db:/db
+        depends_on:
+          postgres:
+            condition: service_healthy
+
 volumes:
     pgdata:
