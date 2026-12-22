@@ -1,14 +1,19 @@
 -module(hookpost_db).
 -behaviour(gen_server).
 
--export([start_link/0, insert_event/2]).
+-export([start_link/0, insert_event/2, get_event/1]).
 -export([init/1, handle_call/3, handle_cast/2]).
 
 start_link() ->
     gen_server:start_link({local, ?MODULE}, ?MODULE, [], []).
 
+-spec insert_event(binary(), binary()) -> {ok, integer()} | {error, term()}.
 insert_event(Url, PayloadJson) ->
     gen_server:call(?MODULE, {insert, Url, PayloadJson}).
+
+-spec get_event(integer()) -> {ok, map()} | {error, term()}.
+get_event(Id) ->
+    gen_server:call(?MODULE, {get, Id}).
 
 init([]) ->
     Host = hookpost_env:get("DB_HOST"),
@@ -39,6 +44,18 @@ handle_call({insert, Url, Payload}, _From, Conn) ->
         case epgsql:equery(Conn, Sql, [Url, Payload]) of
             {ok, 1, _Columns, [{Id}]} -> {ok, Id};
             {error, Reason} -> {error, Reason}
+        end,
+    {reply, Reply, Conn};
+handle_call({get, Id}, _From, Conn) ->
+    Sql = "SELECT url, payload, status FROM events WHERE id = $1",
+    Reply =
+        case epgsql:equery(Conn, Sql, [Id]) of
+            {ok, _Columns, [{Url, Payload, Status}]} ->
+                {ok, #{id => Id, url => Url, payload => Payload, status => Status}};
+            {ok, _Columns, []} ->
+                {error, not_found};
+            {error, Reason} ->
+                {error, Reason}
         end,
     {reply, Reply, Conn}.
 
