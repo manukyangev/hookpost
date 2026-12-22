@@ -1,0 +1,19 @@
+services:
+    postgres:
+        image: postgres:18
+        environment:
+            POSTGRES_USER: hookpost
+            POSTGRES_PASSWORD: hookpost
+            POSTGRES_DB: hookpost
+        ports:
+            - "127.0.0.1:5433:5432"
+        volumes:
+            - pgdata:/var/lib/postgresql
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U hookpost -d hookpost"]
+            interval: 5s
+            timeout: 3s
+            retries: 10
+
+volumes:
+    pgdata:

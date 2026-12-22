@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "28"
+          rebar3-version: "3"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/rebar3
+            _build/default/*_plt
+          key: plt-${{ runner.os }}-otp28-${{ hashFiles('rebar.config', 'rebar.lock') }}
+          restore-keys: plt-${{ runner.os }}-otp28-
+
+      - name: Compile
+        run: rebar3 compile
+
+      - name: Unit tests
+        run: rebar3 eunit
+
+      - name: Dialyzer
+        run: rebar3 dialyzer
