@@ -1,14 +1,15 @@
 {application, hookpost, [
-    {description, "An OTP application"},
+    {description, "Reliable webhook delivery service"},
     {vsn, "0.1.0"},
     {registered, []},
     {mod, {hookpost_app, []}},
     {applications, [
         kernel,
-        stdlib
+        stdlib,
+        epgsql
     ]},
     {env, []},
     {modules, []},
     {licenses, ["Apache-2.0"]},
     {links, []}
- ]}.
+]}.
