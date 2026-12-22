@@ -2,15 +2,15 @@ services:
     postgres:
         image: postgres:18
         environment:
-            POSTGRES_USER: hookpost
-            POSTGRES_PASSWORD: hookpost
-            POSTGRES_DB: hookpost
+            POSTGRES_USER: ${DB_USER:-hookpost}
+            POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
+            POSTGRES_DB: ${DB_NAME:-hookpost}
         ports:
             - "127.0.0.1:5433:5432"
         volumes:
             - pgdata:/var/lib/postgresql
         healthcheck:
-            test: ["CMD-SHELL", "pg_isready -U hookpost -d hookpost"]
+            test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-hookpost} -d ${DB_NAME:-hookpost}"]
             interval: 5s
             timeout: 3s
             retries: 10
@@ -19,7 +19,7 @@ services:
         image: ghcr.io/amacneil/dbmate:2
         command: ["--no-dump-schema", "up"]
         environment:
-          DATABASE_URL: postgres://hookpost:hookpost@postgres:5432/hookpost?sslmode=disable
+            DATABASE_URL: postgres://${DB_USER:-hookpost}:${DB_PASSWORD:?DB_PASSWORD must be set}@postgres:5432/${DB_NAME:-hookpost}?sslmode=disable
         volumes:
           - ./db:/db
         depends_on:
