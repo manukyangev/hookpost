@@ -8,6 +8,20 @@ on:
 jobs:
   test:
     runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: hookpost
+          POSTGRES_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
+          POSTGRES_DB: hookpost
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U hookpost -d hookpost"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
     steps:
       - uses: actions/checkout@v5
 
@@ -27,7 +41,21 @@ jobs:
       - name: Compile
         run: rebar3 compile
 
+      - name: Run migrations
+        run: |
+          docker run --rm --network host \
+            -e DATABASE_URL="postgres://hookpost:${{ secrets.CI_DB_PASSWORD }}@127.0.0.1:5432/hookpost?sslmode=disable" \
+            -v "${{ github.workspace }}/db:/db" \
+            ghcr.io/amacneil/dbmate:2 --no-dump-schema up
+
       - name: Unit tests
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: "5432"
+          DB_USER: hookpost
+          DB_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
+          DB_NAME: hookpost
+          HTTP_PORT: "8080"
         run: rebar3 eunit
 
       - name: Dialyzer
