@@ -1,7 +1,7 @@
 -module(hookpost_db).
 -behaviour(gen_server).
 
--export([start_link/0, insert_event/2, get_event/1]).
+-export([start_link/0, insert_event/2, get_event/1, set_status/2]).
 -export([init/1, handle_call/3, handle_cast/2]).
 
 %%-----------------------------------------------------------------------------
@@ -28,6 +28,15 @@ insert_event(Url, PayloadJson) ->
 
 get_event(Id) ->
     gen_server:call(?MODULE, {get, Id}).
+
+%%-----------------------------------------------------------------------------
+%%  @doc    set_status
+%%          Update the delivery status of a webhook event by ID
+%%
+-spec set_status(integer(), binary()) -> ok | {error, term()}.
+
+set_status(Id, Status) ->
+    gen_server:call(?MODULE, {set_status, Id, Status}).
 
 %%-----------------------------------------------------------------------------
 %%  @doc    init
@@ -58,7 +67,7 @@ init([]) ->
 
 %%-----------------------------------------------------------------------------
 %%  @doc    handle_call
-%%          Handle synchronous insert and get database requests
+%%          Handle synchronous insert, get, and set_status database requests
 %%
 handle_call({insert, Url, Payload}, _From, Conn) ->
     Sql = "INSERT INTO events (url, payload) VALUES ($1, $2) RETURNING id",
@@ -78,6 +87,15 @@ handle_call({get, Id}, _From, Conn) ->
                 {error, not_found};
             {error, Reason} ->
                 {error, Reason}
+        end,
+    {reply, Reply, Conn};
+handle_call({set_status, Id, Status}, _From, Conn) ->
+    Sql = "UPDATE events SET status = $2, updated_at = now() WHERE id = $1",
+    Reply =
+        case epgsql:equery(Conn, Sql, [Id, Status]) of
+            {ok, 1} -> ok;
+            {ok, 0} -> {error, not_found};
+            {error, Reason} -> {error, Reason}
         end,
     {reply, Reply, Conn}.
 
