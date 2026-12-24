@@ -18,4 +18,11 @@ sup_init_returns_expected_flags_and_children_test() ->
     ).
 
 app_stop_returns_ok_test() ->
-    ?assertEqual(ok, hookpost_app:stop(unused_state)).
+    meck:new(cowboy, [non_strict]),
+    meck:expect(cowboy, stop_listener, fun(hookpost_http) -> ok end),
+    try
+        ?assertEqual(ok, hookpost_app:stop(unused_state)),
+        ?assert(meck:validate(cowboy))
+    after
+        meck:unload(cowboy)
+    end.

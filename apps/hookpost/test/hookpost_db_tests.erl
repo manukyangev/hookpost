@@ -2,21 +2,57 @@
 
 -include_lib("eunit/include/eunit.hrl").
 
-get_event_test_() ->
+db_queries_test_() ->
     {setup, fun setup/0, fun cleanup/1, fun(_Pid) ->
         [
-            {"returns event map when found", fun get_event_found/0},
-            {"returns not_found when no rows match", fun get_event_not_found/0},
-            {"returns error when query fails", fun get_event_db_error/0}
+            {"insert_event returns id on success", fun insert_event_success/0},
+            {"insert_event returns error on query failure", fun insert_event_db_error/0},
+            {"get_event returns event map when found", fun get_event_found/0},
+            {"get_event returns not_found when no rows match", fun get_event_not_found/0},
+            {"get_event returns error when query fails", fun get_event_db_error/0}
         ]
     end}.
+
+init_missing_env_test() ->
+    os:unsetenv("DB_HOST"),
+    ?assertError({missing_env, "DB_HOST"}, hookpost_db:init([])).
+
+init_invalid_port_test() ->
+    os:putenv("DB_HOST", "127.0.0.1"),
+    os:putenv("DB_PORT", "not_a_port"),
+    try
+        ?assertError(badarg, hookpost_db:init([]))
+    after
+        os:unsetenv("DB_HOST"),
+        os:unsetenv("DB_PORT")
+    end.
+
+init_connect_failed_test() ->
+    os:putenv("DB_HOST", "127.0.0.1"),
+    os:putenv("DB_PORT", "5432"),
+    os:putenv("DB_NAME", "hookpost"),
+    os:putenv("DB_USER", "hookpost"),
+    os:putenv("DB_PASSWORD", "secret"),
+    meck:new(epgsql, [non_strict]),
+    meck:expect(epgsql, connect, fun(_Opts) -> {error, econnrefused} end),
+    try
+        ?assertEqual({stop, {db_connect_failed, econnrefused}}, hookpost_db:init([])),
+        ?assert(meck:validate(epgsql))
+    after
+        meck:unload(epgsql),
+        os:unsetenv("DB_HOST"),
+        os:unsetenv("DB_PORT"),
+        os:unsetenv("DB_NAME"),
+        os:unsetenv("DB_USER"),
+        os:unsetenv("DB_PASSWORD")
+    end.
 
 setup() ->
     os:putenv("DB_HOST", "127.0.0.1"),
     os:putenv("DB_PORT", "5432"),
     os:putenv("DB_NAME", "hookpost"),
     os:putenv("DB_USER", "hookpost"),
-    os:putenv("DB_PASSWORD", "secret"),
+    os:putenv("DB_PASSWORD", "hookpost"),
     meck:new(epgsql, [non_strict]),
     meck:expect(epgsql, connect, fun(_Opts) -> {ok, fake_conn} end),
     {ok, Pid} = hookpost_db:start_link(),
@@ -33,6 +69,40 @@ cleanup(Pid) ->
     os:unsetenv("DB_NAME"),
     os:unsetenv("DB_USER"),
     os:unsetenv("DB_PASSWORD").
+
+insert_event_success() ->
+    Url = <<"https://example.com/hook">>,
+    Payload = <<"{\"event\":\"ping\"}">>,
+    meck:expect(
+        epgsql,
+        equery,
+        fun(
+            fake_conn,
+            "INSERT INTO events (url, payload) VALUES ($1, $2) RETURNING id",
+            [U, P]
+        ) when U =:= Url, P =:= Payload ->
+            {ok, 1, [], [{101}]}
+        end
+    ),
+    ?assertEqual({ok, 101}, hookpost_db:insert_event(Url, Payload)),
+    ?assert(meck:validate(epgsql)).
+
+insert_event_db_error() ->
+    Url = <<"https://example.com/hook">>,
+    Payload = <<"{\"event\":\"ping\"}">>,
+    meck:expect(
+        epgsql,
+        equery,
+        fun(
+            fake_conn,
+            "INSERT INTO events (url, payload) VALUES ($1, $2) RETURNING id",
+            [U, P]
+        ) when U =:= Url, P =:= Payload ->
+            {error, connection_closed}
+        end
+    ),
+    ?assertEqual({error, connection_closed}, hookpost_db:insert_event(Url, Payload)),
+    ?assert(meck:validate(epgsql)).
 
 get_event_found() ->
     Url = <<"https://example.com/hook">>,
