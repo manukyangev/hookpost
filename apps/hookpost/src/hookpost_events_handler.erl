@@ -46,8 +46,11 @@ create(Body, Req) ->
         #{<<"url">> := Url, <<"payload">> := Payload} when is_binary(Url) ->
             Json = iolist_to_binary(json:encode(Payload)),
             case hookpost_db:insert_event(Url, Json) of
-                {ok, Id} -> reply(202, #{id => Id}, Req);
-                {error, _} -> reply(500, #{error => <<"internal error">>}, Req)
+                {ok, Id} ->
+                    hookpost_worker:deliver(Id),
+                    reply(202, #{id => Id}, Req);
+                {error, _} ->
+                    reply(500, #{error => <<"internal error">>}, Req)
             end;
         _ ->
             reply(400, #{error => <<"url and payload are required">>}, Req)

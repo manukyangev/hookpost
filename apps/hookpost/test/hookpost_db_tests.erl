@@ -2,8 +2,10 @@
 
 -include_lib("eunit/include/eunit.hrl").
 
+-define(DB_VARS, ["DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD"]).
+
 db_queries_test_() ->
-    {setup, fun setup/0, fun cleanup/1, fun(_Pid) ->
+    {setup, fun setup/0, fun cleanup/1, fun(_Ctx) ->
         [
             {"insert_event returns id on success", fun insert_event_success/0},
             {"insert_event returns error on query failure", fun insert_event_db_error/0},
@@ -14,20 +16,26 @@ db_queries_test_() ->
     end}.
 
 init_missing_env_test() ->
+    Saved = save_env(["DB_HOST"]),
     os:unsetenv("DB_HOST"),
-    ?assertError({missing_env, "DB_HOST"}, hookpost_db:init([])).
+    try
+        ?assertError({missing_env, "DB_HOST"}, hookpost_db:init([]))
+    after
+        restore_env(Saved)
+    end.
 
 init_invalid_port_test() ->
+    Saved = save_env(["DB_HOST", "DB_PORT"]),
     os:putenv("DB_HOST", "127.0.0.1"),
     os:putenv("DB_PORT", "not_a_port"),
     try
         ?assertError(badarg, hookpost_db:init([]))
     after
-        os:unsetenv("DB_HOST"),
-        os:unsetenv("DB_PORT")
+        restore_env(Saved)
     end.
 
 init_connect_failed_test() ->
+    Saved = save_env(?DB_VARS),
     os:putenv("DB_HOST", "127.0.0.1"),
     os:putenv("DB_PORT", "5432"),
     os:putenv("DB_NAME", "hookpost"),
@@ -40,14 +48,11 @@ init_connect_failed_test() ->
         ?assert(meck:validate(epgsql))
     after
         meck:unload(epgsql),
-        os:unsetenv("DB_HOST"),
-        os:unsetenv("DB_PORT"),
-        os:unsetenv("DB_NAME"),
-        os:unsetenv("DB_USER"),
-        os:unsetenv("DB_PASSWORD")
+        restore_env(Saved)
     end.
 
 setup() ->
+    Saved = save_env(?DB_VARS),
     os:putenv("DB_HOST", "127.0.0.1"),
     os:putenv("DB_PORT", "5432"),
     os:putenv("DB_NAME", "hookpost"),
@@ -56,19 +61,27 @@ setup() ->
     meck:new(epgsql, [non_strict]),
     meck:expect(epgsql, connect, fun(_Opts) -> {ok, fake_conn} end),
     {ok, Pid} = hookpost_db:start_link(),
-    Pid.
+    {Pid, Saved}.
 
-cleanup(Pid) ->
+cleanup({Pid, Saved}) ->
     case is_process_alive(Pid) of
         true -> gen_server:stop(Pid);
         false -> ok
     end,
     meck:unload(epgsql),
-    os:unsetenv("DB_HOST"),
-    os:unsetenv("DB_PORT"),
-    os:unsetenv("DB_NAME"),
-    os:unsetenv("DB_USER"),
-    os:unsetenv("DB_PASSWORD").
+    restore_env(Saved).
+
+save_env(Vars) ->
+    [{K, os:getenv(K)} || K <- Vars].
+
+restore_env(Saved) ->
+    lists:foreach(
+        fun
+            ({K, false}) -> os:unsetenv(K);
+            ({K, V}) -> os:putenv(K, V)
+        end,
+        Saved
+    ).
 
 insert_event_success() ->
     Url = <<"https://example.com/hook">>,

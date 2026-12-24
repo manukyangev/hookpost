@@ -13,7 +13,10 @@ sup_init_returns_expected_flags_and_children_test() ->
         SupFlags
     ),
     ?assertEqual(
-        [#{id => hookpost_db, start => {hookpost_db, start_link, []}}],
+        [
+            #{id => hookpost_db, start => {hookpost_db, start_link, []}},
+            #{id => hookpost_worker, start => {hookpost_worker, start_link, []}}
+        ],
         ChildSpecs
     ).
 

@@ -40,7 +40,10 @@ init([]) ->
         intensity => 0,
         period => 1
     },
-    ChildSpecs = [#{id => hookpost_db, start => {hookpost_db, start_link, []}}],
+    ChildSpecs = [
+        #{id => hookpost_db, start => {hookpost_db, start_link, []}},
+        #{id => hookpost_worker, start => {hookpost_worker, start_link, []}}
+    ],
     {ok, {SupFlags, ChildSpecs}}.
 
 %% internal functions
