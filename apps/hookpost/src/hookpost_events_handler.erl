@@ -2,12 +2,22 @@
 
 -export([init/2]).
 
+%%-----------------------------------------------------------------------------
+%%  @doc    init
+%%          Cowboy HTTP handler entrypoint; dispatch by action and method
+%%
 -spec init(cowboy_req:req(), create | show) -> {ok, cowboy_req:req(), create | show}.
+
 init(Req0, Action) ->
     Req = handle(Action, cowboy_req:method(Req0), Req0),
     {ok, Req, Action}.
 
+%%-----------------------------------------------------------------------------
+%%  @doc    handle
+%%          Route POST /events and GET /events/:id requests
+%%
 -spec handle(create | show, binary(), cowboy_req:req()) -> cowboy_req:req().
+
 handle(create, <<"POST">>, Req0) ->
     case cowboy_req:read_body(Req0) of
         {ok, Body, Req} -> create(Body, Req);
@@ -25,7 +35,12 @@ handle(show, <<"GET">>, Req) ->
 handle(_, _, Req) ->
     reply(405, #{error => <<"method not allowed">>}, Req).
 
+%%-----------------------------------------------------------------------------
+%%  @doc    create
+%%          Validate and persist an incoming event creation request
+%%
 -spec create(binary(), cowboy_req:req()) -> cowboy_req:req().
+
 create(Body, Req) ->
     try json:decode(Body) of
         #{<<"url">> := Url, <<"payload">> := Payload} when is_binary(Url) ->
@@ -40,7 +55,12 @@ create(Body, Req) ->
         error:_ -> reply(400, #{error => <<"invalid JSON">>}, Req)
     end.
 
+%%-----------------------------------------------------------------------------
+%%  @doc    reply
+%%          Encode response body as JSON and send HTTP reply
+%%
 -spec reply(pos_integer(), map(), cowboy_req:req()) -> cowboy_req:req().
+
 reply(Status, Body, Req) ->
     Headers = #{<<"content-type">> => <<"application/json">>},
     cowboy_req:reply(Status, Headers, json:encode(Body), Req).
