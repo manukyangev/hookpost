@@ -13,6 +13,10 @@
 
 -define(SERVER, ?MODULE).
 
+%%-----------------------------------------------------------------------------
+%%  @doc    start_link
+%%          Start the top-level supervisor locally
+%%
 start_link() ->
     supervisor:start_link({local, ?SERVER}, ?MODULE, []).
 
@@ -25,6 +29,11 @@ start_link() ->
 %%                  shutdown => shutdown(), % optional
 %%                  type => worker(),       % optional
 %%                  modules => modules()}   % optional
+
+%%-----------------------------------------------------------------------------
+%%  @doc    init
+%%          Initialize supervisor strategy and child specs
+%%
 init([]) ->
     SupFlags = #{
         strategy => one_for_all,
