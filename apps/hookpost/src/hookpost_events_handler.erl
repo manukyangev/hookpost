@@ -1,4 +1,12 @@
+%%-----------------------------------------------------------------------------
+%%
+%%  @doc   hookpost_events_handler
+%%         HTTP handler for creating webhook events
+%%
+%%-----------------------------------------------------------------------------
+
 -module(hookpost_events_handler).
+-author(manukyangev).
 
 -export([init/2]).
 

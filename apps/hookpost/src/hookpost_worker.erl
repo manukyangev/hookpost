@@ -1,4 +1,13 @@
+%%-----------------------------------------------------------------------------
+%%
+%%  @doc   hookpost_worker
+%%         Asynchronous webhook delivery worker
+%%
+%%-----------------------------------------------------------------------------
+
 -module(hookpost_worker).
+-author(manukyangev).
+
 -behaviour(gen_server).
 
 -export([start_link/0, deliver/1]).

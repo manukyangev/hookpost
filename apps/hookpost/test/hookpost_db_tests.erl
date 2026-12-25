@@ -1,4 +1,12 @@
+%%-----------------------------------------------------------------------------
+%%
+%%  @doc   hookpost_db_tests
+%%         Tests for webhook event database operations
+%%
+%%-----------------------------------------------------------------------------
+
 -module(hookpost_db_tests).
+-author(manukyangev).
 
 -include_lib("eunit/include/eunit.hrl").
 

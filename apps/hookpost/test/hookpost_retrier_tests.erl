@@ -1,4 +1,12 @@
+%%-----------------------------------------------------------------------------
+%%
+%%  @doc   hookpost_retrier_tests
+%%         Tests for webhook retry scheduling
+%%
+%%-----------------------------------------------------------------------------
+
 -module(hookpost_retrier_tests).
+-author(manukyangev).
 
 -include_lib("eunit/include/eunit.hrl").
 

@@ -1,4 +1,12 @@
+%%-----------------------------------------------------------------------------
+%%
+%%  @doc   hookpost_env
+%%         Environment variable access and parsing
+%%
+%%-----------------------------------------------------------------------------
+
 -module(hookpost_env).
+-author(manukyangev).
 
 -export([get/1, get_integer/1]).
 

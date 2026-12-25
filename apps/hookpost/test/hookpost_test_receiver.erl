@@ -1,4 +1,12 @@
+%%-----------------------------------------------------------------------------
+%%
+%%  @doc   hookpost_test_receiver
+%%         HTTP receiver used by delivery tests
+%%
+%%-----------------------------------------------------------------------------
+
 -module(hookpost_test_receiver).
+-author(manukyangev).
 
 -export([init/2]).
 
