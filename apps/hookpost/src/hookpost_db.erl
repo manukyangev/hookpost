@@ -1,7 +1,7 @@
 -module(hookpost_db).
 -behaviour(gen_server).
 
--export([start_link/0, insert_event/2, get_event/1, set_status/2]).
+-export([start_link/0, insert_event/2, get_event/1, set_status/2, record_failure/2, claim_due/0]).
 -export([init/1, handle_call/3, handle_cast/2]).
 
 %%-----------------------------------------------------------------------------
@@ -39,6 +39,24 @@ set_status(Id, Status) ->
     gen_server:call(?MODULE, {set_status, Id, Status}).
 
 %%-----------------------------------------------------------------------------
+%%  @doc    record_failure
+%%          Increment attempts, schedule retry or mark dead, and return status
+%%
+-spec record_failure(integer(), pos_integer()) -> {ok, binary()} | {error, term()}.
+
+record_failure(Id, MaxAttempts) ->
+    gen_server:call(?MODULE, {record_failure, Id, MaxAttempts}).
+
+%%-----------------------------------------------------------------------------
+%%  @doc    claim_due
+%%          Claim failed events whose retry time is due and return their IDs
+%%
+-spec claim_due() -> {ok, [integer()]} | {error, term()}.
+
+claim_due() ->
+    gen_server:call(?MODULE, claim_due).
+
+%%-----------------------------------------------------------------------------
 %%  @doc    init
 %%          Connect to PostgreSQL using DB_* environment variables
 %%
@@ -67,7 +85,7 @@ init([]) ->
 
 %%-----------------------------------------------------------------------------
 %%  @doc    handle_call
-%%          Handle synchronous insert, get, and set_status database requests
+%%          Handle synchronous database requests
 %%
 handle_call({insert, Url, Payload}, _From, Conn) ->
     Sql = "INSERT INTO events (url, payload) VALUES ($1, $2) RETURNING id",
@@ -95,6 +113,29 @@ handle_call({set_status, Id, Status}, _From, Conn) ->
         case epgsql:equery(Conn, Sql, [Id, Status]) of
             {ok, 1} -> ok;
             {ok, 0} -> {error, not_found};
+            {error, Reason} -> {error, Reason}
+        end,
+    {reply, Reply, Conn};
+handle_call({record_failure, Id, MaxAttempts}, _From, Conn) ->
+    Sql =
+        "UPDATE events SET attempts = attempts + 1, "
+        "status = CASE WHEN attempts + 1 >= $2 THEN 'dead' ELSE 'failed' END, "
+        "next_attempt_at = now() + (power(2, attempts) + random()) * interval '1 second', "
+        "updated_at = now() WHERE id = $1 RETURNING status",
+    Reply =
+        case epgsql:equery(Conn, Sql, [Id, MaxAttempts]) of
+            {ok, 1, _, [{Status}]} -> {ok, Status};
+            {ok, 0, _, []} -> {error, not_found};
+            {error, Reason} -> {error, Reason}
+        end,
+    {reply, Reply, Conn};
+handle_call(claim_due, _From, Conn) ->
+    Sql =
+        "UPDATE events SET status = 'pending', updated_at = now() "
+        "WHERE status = 'failed' AND next_attempt_at <= now() RETURNING id",
+    Reply =
+        case epgsql:equery(Conn, Sql, []) of
+            {ok, _, _, Rows} -> {ok, [Id || {Id} <- Rows]};
             {error, Reason} -> {error, Reason}
         end,
     {reply, Reply, Conn}.
