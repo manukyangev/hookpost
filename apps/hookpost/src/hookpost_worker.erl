@@ -41,13 +41,22 @@ handle_call(_Request, _From, State) ->
 handle_cast({deliver, Id}, State) ->
     {ok, #{url := Url, payload := Payload}} = hookpost_db:get_event(Id),
     ok = hookpost_db:set_status(Id, <<"running">>),
-    ok = hookpost_db:set_status(Id, send(Id, Url, Payload)),
+    case send(Id, Url, Payload) of
+        <<"delivered">> ->
+            ok = hookpost_db:set_status(Id, <<"delivered">>);
+        <<"failed">> ->
+            MaxAttempts = application:get_env(hookpost, max_attempts, 5),
+            {ok, _Status} = hookpost_db:record_failure(Id, MaxAttempts),
+            ok
+    end,
     {noreply, State}.
 
 %%-----------------------------------------------------------------------------
 %%  @doc    send
 %%          Send HTTP POST request to target URL and return delivery status
 %%
+-spec send(integer(), binary(), binary()) -> binary().
+
 send(Id, Url, Payload) ->
     Headers = [{"x-hookpost-event-id", integer_to_list(Id)}],
     Request = {binary_to_list(Url), Headers, "application/json", Payload},
