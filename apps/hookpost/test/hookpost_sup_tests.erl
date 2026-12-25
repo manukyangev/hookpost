@@ -1,4 +1,12 @@
+%%-----------------------------------------------------------------------------
+%%
+%%  @doc   hookpost_sup_tests
+%%         Tests for application supervision
+%%
+%%-----------------------------------------------------------------------------
+
 -module(hookpost_sup_tests).
+-author(manukyangev).
 
 -include_lib("eunit/include/eunit.hrl").
 

@@ -1,4 +1,13 @@
+%%-----------------------------------------------------------------------------
+%%
+%%  @doc   hookpost_delivery_tests
+%%         End-to-end webhook delivery tests
+%%
+%%-----------------------------------------------------------------------------
+
 -module(hookpost_delivery_tests).
+-author(manukyangev).
+
 -include_lib("eunit/include/eunit.hrl").
 
 delivery_test_() ->

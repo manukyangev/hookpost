@@ -1,4 +1,13 @@
+%%-----------------------------------------------------------------------------
+%%
+%%  @doc   hookpost_retrier
+%%         Schedules retries for failed webhook events
+%%
+%%-----------------------------------------------------------------------------
+
 -module(hookpost_retrier).
+-author(manukyangev).
+
 -behaviour(gen_server).
 
 -export([start_link/0]).

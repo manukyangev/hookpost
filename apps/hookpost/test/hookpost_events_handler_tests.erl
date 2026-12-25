@@ -1,4 +1,12 @@
+%%-----------------------------------------------------------------------------
+%%
+%%  @doc   hookpost_events_handler_tests
+%%         Tests for the webhook events HTTP handler
+%%
+%%-----------------------------------------------------------------------------
+
 -module(hookpost_events_handler_tests).
+-author(manukyangev).
 
 -include_lib("eunit/include/eunit.hrl").
 

@@ -1,4 +1,13 @@
+%%-----------------------------------------------------------------------------
+%%
+%%  @doc   hookpost_db
+%%         PostgreSQL persistence for webhook events
+%%
+%%-----------------------------------------------------------------------------
+
 -module(hookpost_db).
+-author(manukyangev).
+
 -behaviour(gen_server).
 
 -export([start_link/0, insert_event/2, get_event/1, set_status/2, record_failure/2, claim_due/0]).

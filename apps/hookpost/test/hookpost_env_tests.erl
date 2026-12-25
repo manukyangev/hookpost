@@ -1,4 +1,12 @@
+%%-----------------------------------------------------------------------------
+%%
+%%  @doc   hookpost_env_tests
+%%         Tests for environment variable helpers
+%%
+%%-----------------------------------------------------------------------------
+
 -module(hookpost_env_tests).
+-author(manukyangev).
 
 -include_lib("eunit/include/eunit.hrl").
 

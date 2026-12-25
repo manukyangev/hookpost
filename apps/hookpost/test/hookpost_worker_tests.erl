@@ -1,4 +1,12 @@
+%%-----------------------------------------------------------------------------
+%%
+%%  @doc   hookpost_worker_tests
+%%         Tests for asynchronous webhook delivery
+%%
+%%-----------------------------------------------------------------------------
+
 -module(hookpost_worker_tests).
+-author(manukyangev).
 
 -include_lib("eunit/include/eunit.hrl").
 
