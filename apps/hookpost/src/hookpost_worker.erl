@@ -46,7 +46,8 @@ handle_cast({deliver, Id}, State) ->
             ok = hookpost_db:set_status(Id, <<"delivered">>);
         <<"failed">> ->
             MaxAttempts = application:get_env(hookpost, max_attempts, 5),
-            {ok, _Status} = hookpost_db:record_failure(Id, MaxAttempts)
+            {ok, _Status} = hookpost_db:record_failure(Id, MaxAttempts),
+            ok
     end,
     {noreply, State}.
 
