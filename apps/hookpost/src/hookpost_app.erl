@@ -25,7 +25,7 @@ start(_StartType, _StartArgs) ->
 
 %%-----------------------------------------------------------------------------
 %%  @doc    stop
-%%          Stop the Cowboy HTTP listener
+%%          Stop the Cowboy HTTP listener and the database connection pool
 %%
 stop(_State) ->
     _ = cowboy:stop_listener(hookpost_http),

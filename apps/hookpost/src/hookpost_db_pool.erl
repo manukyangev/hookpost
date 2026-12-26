@@ -83,6 +83,7 @@ with_conn(Fun) ->
 -spec check_connection(map()) -> ok | {error, term()}.
 
 check_connection(Options) ->
+    Parent = self(),
     {Pid, Ref} = spawn_monitor(fun() ->
         _ = process_flag(trap_exit, true),
         Result =
@@ -90,9 +91,12 @@ check_connection(Options) ->
                 {ok, Conn} -> epgsql:close(Conn);
                 {error, Reason} -> {error, Reason}
             end,
-        exit({check_result, Result})
+        Parent ! {self(), Result}
     end),
     receive
-        {'DOWN', Ref, process, Pid, {check_result, Result}} -> Result;
-        {'DOWN', Ref, process, Pid, Reason} -> {error, Reason}
+        {Pid, Result} ->
+            _ = erlang:demonitor(Ref, [flush]),
+            Result;
+        {'DOWN', Ref, process, Pid, Reason} ->
+            {error, Reason}
     end.
