@@ -9,9 +9,15 @@
         inets,
         ssl,
         epgsql,
-        cowboy
+        cowboy,
+        pooler
     ]},
-    {env, []},
+    {env, [
+        {max_attempts, 5},
+        {db_pool_init_count, 3},
+        {db_pool_max_count, 10},
+        {db_pool_take_timeout_ms, 5000}
+    ]},
     {modules, []},
     {licenses, ["Apache-2.0"]},
     {links, []}

@@ -34,61 +34,16 @@ db_queries_test_() ->
         ]
     end}.
 
-init_missing_env_test() ->
-    Saved = save_env(["DB_HOST"]),
-    os:unsetenv("DB_HOST"),
-    try
-        ?assertError({missing_env, "DB_HOST"}, hookpost_db:init([]))
-    after
-        restore_env(Saved)
-    end.
-
-init_invalid_port_test() ->
-    Saved = save_env(["DB_HOST", "DB_PORT"]),
-    os:putenv("DB_HOST", "127.0.0.1"),
-    os:putenv("DB_PORT", "not_a_port"),
-    try
-        ?assertError(badarg, hookpost_db:init([]))
-    after
-        restore_env(Saved)
-    end.
-
-init_connect_failed_test() ->
-    Saved = save_env(?DB_VARS),
-    os:putenv("DB_HOST", "127.0.0.1"),
-    os:putenv("DB_PORT", "5432"),
-    os:putenv("DB_NAME", "hookpost"),
-    os:putenv("DB_USER", "hookpost"),
-    os:putenv("DB_PASSWORD", "secret"),
-    meck:new(epgsql, [non_strict]),
-    meck:expect(epgsql, connect, fun(_Opts) -> {error, econnrefused} end),
-    try
-        ?assertEqual({stop, {db_connect_failed, econnrefused}}, hookpost_db:init([])),
-        ?assert(meck:validate(epgsql))
-    after
-        meck:unload(epgsql),
-        restore_env(Saved)
-    end.
-
 setup() ->
-    Saved = save_env(?DB_VARS),
-    os:putenv("DB_HOST", "127.0.0.1"),
-    os:putenv("DB_PORT", "5432"),
-    os:putenv("DB_NAME", "hookpost"),
-    os:putenv("DB_USER", "hookpost"),
-    os:putenv("DB_PASSWORD", "hookpost"),
+    meck:new(hookpost_db_pool, [non_strict]),
+    meck:expect(hookpost_db_pool, with_conn, fun(Fun) -> Fun(fake_conn) end),
     meck:new(epgsql, [non_strict]),
-    meck:expect(epgsql, connect, fun(_Opts) -> {ok, fake_conn} end),
-    {ok, Pid} = hookpost_db:start_link(),
-    {Pid, Saved}.
+    ok.
 
-cleanup({Pid, Saved}) ->
-    case is_process_alive(Pid) of
-        true -> gen_server:stop(Pid);
-        false -> ok
-    end,
+cleanup(ok) ->
     meck:unload(epgsql),
-    restore_env(Saved).
+    meck:unload(hookpost_db_pool),
+    ok.
 
 save_env(Vars) ->
     [{K, os:getenv(K)} || K <- Vars].
