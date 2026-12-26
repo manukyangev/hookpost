@@ -81,7 +81,7 @@ set_status(Id, Status) ->
 mark_delivered(Id, Attempts) ->
     Sql =
         "UPDATE events SET status = 'delivered', "
-        "locked_until = NULL, updated_at = now() "
+        "updated_at = now() "
         "WHERE id = $1 AND status = 'running' AND attempts = $2",
     case query(Sql, [Id, Attempts]) of
         {ok, 1} -> ok;
@@ -102,7 +102,7 @@ record_failure(Id, Attempts, MaxAttempts) ->
         "THEN 'dead' ELSE 'failed' END, "
         "next_attempt_at = now() + "
         "(power(2, attempts - 1) + random()) * interval '1 second', "
-        "locked_until = NULL, updated_at = now() "
+        "updated_at = now() "
         "WHERE id = $1 AND status = 'running' AND attempts = $2",
     case query(Sql, [Id, Attempts, MaxAttempts]) of
         {ok, 1} -> ok;
@@ -119,11 +119,11 @@ record_failure(Id, Attempts, MaxAttempts) ->
 claim() ->
     Sql =
         "UPDATE events SET status = 'running', attempts = attempts + 1, "
-        "locked_until = now() + interval '30 seconds', updated_at = now() "
+        "next_attempt_at = now() + interval '30 seconds', "
+        "updated_at = now() "
         "WHERE id = (SELECT id FROM events "
-        "WHERE (status IN ('pending', 'failed') AND next_attempt_at <= now()) "
-        "OR (status = 'running' AND "
-        "(locked_until IS NULL OR locked_until < now())) "
+        "WHERE status IN ('pending', 'failed', 'running') "
+        "AND next_attempt_at <= now() "
         "ORDER BY next_attempt_at FOR UPDATE SKIP LOCKED LIMIT 1) "
         "RETURNING id, url, payload, attempts",
     case query(Sql, []) of

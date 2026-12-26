@@ -16,7 +16,8 @@ claim_test_() ->
         fun skips_not_due/0,
         fun reclaims_expired_lease/0,
         fun concurrent_claims_are_unique/0,
-        fun failure_then_dead/0
+        fun failure_then_dead/0,
+        fun finished_are_never_claimed/0
     ]}.
 
 start() ->
@@ -41,7 +42,7 @@ skips_not_due() ->
 reclaims_expired_lease() ->
     Id = insert(),
     {ok, _} = hookpost_db:claim(),
-    _ = sql("UPDATE events SET locked_until = now() - interval '1 second'"),
+    _ = sql("UPDATE events SET next_attempt_at = now() - interval '1 second'"),
     ?assertMatch({ok, #{id := Id, attempts := 2}}, hookpost_db:claim()).
 
 concurrent_claims_are_unique() ->
@@ -73,3 +74,13 @@ failure_then_dead() ->
     ?assertEqual({error, stale}, hookpost_db:record_failure(Id, A + 1, 5)),
     ?assertEqual(ok, hookpost_db:record_failure(Id, A, 1)),
     ?assertMatch({ok, #{status := <<"dead">>}}, hookpost_db:get_event(Id)).
+
+finished_are_never_claimed() ->
+    _ = insert(),
+    _ = insert(),
+    {ok, #{id := First, attempts := A1}} = hookpost_db:claim(),
+    ok = hookpost_db:mark_delivered(First, A1),
+    {ok, #{id := Second, attempts := A2}} = hookpost_db:claim(),
+    ok = hookpost_db:record_failure(Second, A2, 1),
+    _ = sql("UPDATE events SET next_attempt_at = now() - interval '1 hour'"),
+    ?assertEqual(none, hookpost_db:claim()).
