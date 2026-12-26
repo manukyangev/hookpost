@@ -38,7 +38,8 @@ start() ->
             ok;
         {error, Reason} ->
             logger:error(
-                "Cannot connect to PostgreSQL at ~s:~b: ~p. Try: docker compose up -d",
+                "Cannot connect to PostgreSQL at ~s:~b: ~p. "
+                "Try: docker compose up -d",
                 [maps:get(host, Options), maps:get(port, Options), Reason]
             ),
             {error, Reason}
@@ -57,7 +58,8 @@ stop() ->
 %%  @doc    with_conn
 %%          Borrow a connection from the pool, run Fun, and return it
 %%
--spec with_conn(fun((epgsql:connection()) -> Result)) -> Result | {error, no_db_connection}.
+-spec with_conn(fun((epgsql:connection()) -> Result)) ->
+    Result | {error, no_db_connection}.
 
 with_conn(Fun) ->
     {ok, Timeout} = application:get_env(hookpost, db_pool_take_timeout_ms),

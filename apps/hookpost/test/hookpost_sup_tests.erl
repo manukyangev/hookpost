@@ -13,17 +13,15 @@
 sup_init_returns_expected_flags_and_children_test() ->
     {ok, {SupFlags, ChildSpecs}} = hookpost_sup:init([]),
     ?assertEqual(
-        #{
-            strategy => one_for_all,
-            intensity => 0,
-            period => 1
-        },
-        SupFlags
+        #{strategy => one_for_one, intensity => 5, period => 10}, SupFlags
     ),
     ?assertEqual(
         [
-            #{id => hookpost_worker, start => {hookpost_worker, start_link, []}},
-            #{id => hookpost_retrier, start => {hookpost_retrier, start_link, []}}
+            #{
+                id => hookpost_worker_sup,
+                start => {hookpost_worker_sup, start_link, []},
+                type => supervisor
+            }
         ],
         ChildSpecs
     ).

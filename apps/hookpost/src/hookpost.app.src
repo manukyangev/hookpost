@@ -13,7 +13,9 @@
         pooler
     ]},
     {env, [
+        {worker_count, 3},
         {max_attempts, 5},
+        {worker_poll_interval_ms, 1000},
         {db_pool_init_count, 3},
         {db_pool_max_count, 10},
         {db_pool_take_timeout_ms, 5000}
