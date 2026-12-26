@@ -45,7 +45,6 @@ init([]) ->
         period => 1
     },
     ChildSpecs = [
-        #{id => hookpost_db, start => {hookpost_db, start_link, []}},
         #{id => hookpost_worker, start => {hookpost_worker, start_link, []}},
         #{id => hookpost_retrier, start => {hookpost_retrier, start_link, []}}
     ],

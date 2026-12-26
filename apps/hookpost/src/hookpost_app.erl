@@ -18,6 +18,28 @@
 %%          Start the top-level supervisor and Cowboy HTTP listener
 %%
 start(_StartType, _StartArgs) ->
+    case hookpost_db_pool:start() of
+        ok -> start_services();
+        {error, Reason} -> {error, {db_unavailable, Reason}}
+    end.
+
+%%-----------------------------------------------------------------------------
+%%  @doc    stop
+%%          Stop the Cowboy HTTP listener
+%%
+stop(_State) ->
+    _ = cowboy:stop_listener(hookpost_http),
+    hookpost_db_pool:stop().
+
+%% internal functions
+
+%%-----------------------------------------------------------------------------
+%%  @doc    start_services
+%%          Start the top-level supervisor and Cowboy HTTP listener
+%%
+-spec start_services() -> {ok, pid()}.
+
+start_services() ->
     {ok, Sup} = hookpost_sup:start_link(),
     Dispatch = cowboy_router:compile([
         {'_', [
@@ -31,12 +53,3 @@ start(_StartType, _StartArgs) ->
         #{env => #{dispatch => Dispatch}}
     ),
     {ok, Sup}.
-
-%%-----------------------------------------------------------------------------
-%%  @doc    stop
-%%          Stop the Cowboy HTTP listener
-%%
-stop(_State) ->
-    cowboy:stop_listener(hookpost_http).
-
-%% internal functions
