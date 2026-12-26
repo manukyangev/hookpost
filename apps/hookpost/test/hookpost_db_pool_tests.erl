@@ -1,3 +1,10 @@
+%%-----------------------------------------------------------------------------
+%%
+%%  @doc   hookpost_db_pool_tests
+%%         Tests for PostgreSQL connection pool startup configuration
+%%
+%%-----------------------------------------------------------------------------
+
 -module(hookpost_db_pool_tests).
 -author(manukyangev).
 

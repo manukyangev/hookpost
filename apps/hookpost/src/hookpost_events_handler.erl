@@ -16,7 +16,8 @@
 %%  @doc    init
 %%          Cowboy HTTP handler entrypoint; dispatch by action and method
 %%
--spec init(cowboy_req:req(), create | show) -> {ok, cowboy_req:req(), create | show}.
+-spec init(cowboy_req:req(), create | show) ->
+    {ok, cowboy_req:req(), create | show}.
 
 init(Req0, Action) ->
     Req = handle(Action, cowboy_req:method(Req0), Req0),
@@ -30,8 +31,12 @@ init(Req0, Action) ->
 
 handle(create, <<"POST">>, Req0) ->
     case cowboy_req:read_body(Req0) of
-        {ok, Body, Req} -> create(Body, Req);
-        {more, _, Req} -> reply(?HTTP_PAYLOAD_TOO_LARGE, #{error => <<"body too large">>}, Req)
+        {ok, Body, Req} ->
+            create(Body, Req);
+        {more, _, Req} ->
+            reply(
+                ?HTTP_PAYLOAD_TOO_LARGE, #{error => <<"body too large">>}, Req
+            )
     end;
 handle(show, <<"GET">>, Req) ->
     case hookpost_db:get_event(cowboy_req:binding(id, Req)) of
@@ -40,7 +45,11 @@ handle(show, <<"GET">>, Req) ->
         {error, not_found} ->
             reply(?HTTP_NOT_FOUND, #{error => <<"not found">>}, Req);
         {error, _} ->
-            reply(?HTTP_INTERNAL_SERVER_ERROR, #{error => <<"internal error">>}, Req)
+            reply(
+                ?HTTP_INTERNAL_SERVER_ERROR,
+                #{error => <<"internal error">>},
+                Req
+            )
     end;
 handle(_, _, Req) ->
     reply(?HTTP_METHOD_NOT_ALLOWED, #{error => <<"method not allowed">>}, Req).
@@ -57,13 +66,20 @@ create(Body, Req) ->
             Json = iolist_to_binary(json:encode(Payload)),
             case hookpost_db:insert_event(Url, Json) of
                 {ok, Id} ->
-                    hookpost_worker:deliver(Id),
                     reply(?HTTP_ACCEPTED, #{id => Id}, Req);
                 {error, _} ->
-                    reply(?HTTP_INTERNAL_SERVER_ERROR, #{error => <<"internal error">>}, Req)
+                    reply(
+                        ?HTTP_INTERNAL_SERVER_ERROR,
+                        #{error => <<"internal error">>},
+                        Req
+                    )
             end;
         _ ->
-            reply(?HTTP_BAD_REQUEST, #{error => <<"url and payload are required">>}, Req)
+            reply(
+                ?HTTP_BAD_REQUEST,
+                #{error => <<"url and payload are required">>},
+                Req
+            )
     catch
         error:_ -> reply(?HTTP_BAD_REQUEST, #{error => <<"invalid JSON">>}, Req)
     end.
