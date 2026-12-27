@@ -41,5 +41,5 @@ poll(Attempts) ->
         payload => <<"{}">>,
         attempts => Attempts
     },
-    ok = meck:expect(hookpost_db, claim, fun() -> {ok, Event} end),
+    ok = meck:expect(hookpost_db, claim_batch, fun(_) -> {ok, [Event]} end),
     {noreply, no_state} = hookpost_worker:handle_info(poll, no_state).

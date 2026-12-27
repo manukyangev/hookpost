@@ -1,4 +1,3 @@
-%%%-------------------------------------------------------------------
 %%-----------------------------------------------------------------------------
 %%
 %%  @doc   hookpost_app
@@ -19,8 +18,16 @@
 %%
 start(_StartType, _StartArgs) ->
     case hookpost_db_pool:start() of
-        ok -> start_services();
-        {error, Reason} -> {error, {db_unavailable, Reason}}
+        ok ->
+            try
+                start_services()
+            catch
+                Class:Reason:Stack ->
+                    ok = hookpost_db_pool:stop(),
+                    erlang:raise(Class, Reason, Stack)
+            end;
+        {error, Error} ->
+            {error, {db_unavailable, Error}}
     end.
 
 %%-----------------------------------------------------------------------------
@@ -30,8 +37,6 @@ start(_StartType, _StartArgs) ->
 stop(_State) ->
     _ = cowboy:stop_listener(hookpost_http),
     hookpost_db_pool:stop().
-
-%% internal functions
 
 %%-----------------------------------------------------------------------------
 %%  @doc    start_services

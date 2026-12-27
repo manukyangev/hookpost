@@ -10,6 +10,12 @@
 
 -include_lib("eunit/include/eunit.hrl").
 
+claim_one() ->
+    case hookpost_db:claim_batch(1) of
+        {ok, [Event]} -> {ok, Event};
+        {ok, []} -> none
+    end.
+
 claim_test_() ->
     {foreach, fun start/0, fun stop/1, [
         fun claims_once/0,
@@ -17,7 +23,8 @@ claim_test_() ->
         fun reclaims_expired_lease/0,
         fun concurrent_claims_are_unique/0,
         fun failure_then_dead/0,
-        fun finished_are_never_claimed/0
+        fun finished_are_never_claimed/0,
+        fun claims_in_batches/0
     ]}.
 
 start() ->
@@ -31,25 +38,25 @@ stop(_) ->
 
 claims_once() ->
     Id = insert(),
-    ?assertMatch({ok, #{id := Id, attempts := 1}}, hookpost_db:claim()),
-    ?assertEqual(none, hookpost_db:claim()).
+    ?assertMatch({ok, #{id := Id, attempts := 1}}, claim_one()),
+    ?assertEqual(none, claim_one()).
 
 skips_not_due() ->
     _ = insert(),
     _ = sql("UPDATE events SET next_attempt_at = now() + interval '1 hour'"),
-    ?assertEqual(none, hookpost_db:claim()).
+    ?assertEqual(none, claim_one()).
 
 reclaims_expired_lease() ->
     Id = insert(),
-    {ok, _} = hookpost_db:claim(),
+    {ok, _} = claim_one(),
     _ = sql("UPDATE events SET next_attempt_at = now() - interval '1 second'"),
-    ?assertMatch({ok, #{id := Id, attempts := 2}}, hookpost_db:claim()).
+    ?assertMatch({ok, #{id := Id, attempts := 2}}, claim_one()).
 
 concurrent_claims_are_unique() ->
     Inserted = [insert() || _ <- lists:seq(1, 10)],
     Parent = self(),
     _ = [
-        spawn_link(fun() -> Parent ! {claimed, hookpost_db:claim()} end)
+        spawn_link(fun() -> Parent ! {claimed, claim_one()} end)
      || _ <- Inserted
     ],
     Claimed = [
@@ -70,7 +77,7 @@ sql(Query) ->
 
 failure_then_dead() ->
     Id = insert(),
-    {ok, #{attempts := A}} = hookpost_db:claim(),
+    {ok, #{attempts := A}} = claim_one(),
     ?assertEqual({error, stale}, hookpost_db:record_failure(Id, A + 1, 5)),
     ?assertEqual(ok, hookpost_db:record_failure(Id, A, 1)),
     ?assertMatch({ok, #{status := <<"dead">>}}, hookpost_db:get_event(Id)).
@@ -78,9 +85,16 @@ failure_then_dead() ->
 finished_are_never_claimed() ->
     _ = insert(),
     _ = insert(),
-    {ok, #{id := First, attempts := A1}} = hookpost_db:claim(),
+    {ok, #{id := First, attempts := A1}} = claim_one(),
     ok = hookpost_db:mark_delivered(First, A1),
-    {ok, #{id := Second, attempts := A2}} = hookpost_db:claim(),
+    {ok, #{id := Second, attempts := A2}} = claim_one(),
     ok = hookpost_db:record_failure(Second, A2, 1),
     _ = sql("UPDATE events SET next_attempt_at = now() - interval '1 hour'"),
-    ?assertEqual(none, hookpost_db:claim()).
+    ?assertEqual(none, claim_one()).
+
+claims_in_batches() ->
+    _ = [insert() || _ <- lists:seq(1, 7)],
+    {ok, First} = hookpost_db:claim_batch(5),
+    {ok, Second} = hookpost_db:claim_batch(5),
+    ?assertEqual({5, 2}, {length(First), length(Second)}),
+    ?assertEqual({ok, []}, hookpost_db:claim_batch(5)).
