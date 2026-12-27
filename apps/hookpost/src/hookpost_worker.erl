@@ -29,12 +29,13 @@ start_link() ->
 -spec handle_info(term(), no_state) -> {noreply, no_state}.
 
 handle_info(poll, State) ->
-    case hookpost_db:claim() of
-        {ok, Event} ->
-            process(Event),
-            self() ! poll;
-        none ->
+    {ok, Size} = application:get_env(hookpost, claim_batch_size),
+    case hookpost_db:claim_batch(Size) of
+        {ok, []} ->
             wait();
+        {ok, Events} ->
+            lists:foreach(fun process/1, Events),
+            self() ! poll;
         {error, Reason} ->
             logger:error("Claim failed: ~p", [Reason]),
             wait()

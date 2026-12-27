@@ -14,7 +14,7 @@
     set_status/2,
     mark_delivered/2,
     record_failure/3,
-    claim/0
+    claim_batch/1
 ]).
 
 %%-----------------------------------------------------------------------------
@@ -111,28 +111,28 @@ record_failure(Id, Attempts, MaxAttempts) ->
     end.
 
 %%-----------------------------------------------------------------------------
-%%  @doc    claim
-%%          Claim the next due or stale-locked webhook event for delivery
+%%  @doc    claim_batch
+%%          Claim a batch of due webhook events for delivery
 %%
--spec claim() -> {ok, map()} | none | {error, term()}.
+-spec claim_batch(pos_integer()) -> {ok, [map()]} | {error, term()}.
 
-claim() ->
+claim_batch(Limit) ->
     Sql =
-        "UPDATE events SET status = 'running', attempts = attempts + 1, "
-        "next_attempt_at = now() + interval '30 seconds', "
-        "updated_at = now() "
-        "WHERE id = (SELECT id FROM events "
+        "WITH due AS MATERIALIZED (SELECT id FROM events "
         "WHERE status IN ('pending', 'failed', 'running') "
         "AND next_attempt_at <= now() "
-        "ORDER BY next_attempt_at FOR UPDATE SKIP LOCKED LIMIT 1) "
-        "RETURNING id, url, payload, attempts",
-    case query(Sql, []) of
-        {ok, 1, _, [{Id, Url, Payload, Attempts}]} ->
-            {ok, #{
-                id => Id, url => Url, payload => Payload, attempts => Attempts
-            }};
-        {ok, 0, _, []} ->
-            none;
+        "ORDER BY next_attempt_at FOR UPDATE SKIP LOCKED LIMIT $1) "
+        "UPDATE events e SET status = 'running', "
+        "attempts = e.attempts + 1, "
+        "next_attempt_at = now() + interval '60 seconds', "
+        "updated_at = now() FROM due WHERE e.id = due.id "
+        "RETURNING e.id, e.url, e.payload, e.attempts",
+    case query(Sql, [Limit]) of
+        {ok, _, _, Rows} ->
+            {ok, [
+                #{id => I, url => U, payload => P, attempts => A}
+             || {I, U, P, A} <- Rows
+            ]};
         {error, Reason} ->
             {error, Reason}
     end.
