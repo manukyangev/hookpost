@@ -55,6 +55,9 @@ start_services() ->
     {ok, _} = cowboy:start_clear(
         hookpost_http,
         [{port, hookpost_env:get_integer("HTTP_PORT")}],
-        #{env => #{dispatch => Dispatch}}
+        #{
+            env => #{dispatch => Dispatch},
+            middlewares => [cowboy_router, hookpost_auth, cowboy_handler]
+        }
     ),
     {ok, Sup}.
