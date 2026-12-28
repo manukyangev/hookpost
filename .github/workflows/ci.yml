@@ -59,6 +59,7 @@ jobs:
           DB_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
           DB_NAME: hookpost
           HTTP_PORT: "8080"
+          API_KEY: ${{ secrets.API_KEY }}
         run: rebar3 eunit
 
       - name: Dialyzer
