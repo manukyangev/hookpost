@@ -30,10 +30,11 @@ init(Req0, Action) ->
 -spec handle(create | show, binary(), cowboy_req:req()) -> cowboy_req:req().
 
 handle(create, <<"POST">>, Req0) ->
-    case cowboy_req:read_body(Req0) of
-        {ok, Body, Req} ->
+    {ok, Max} = application:get_env(hookpost, max_body_bytes),
+    case cowboy_req:read_body(Req0, #{length => Max}) of
+        {ok, Body, Req} when byte_size(Body) =< Max ->
             create(Body, Req);
-        {more, _, Req} ->
+        {_, _, Req} ->
             reply(
                 ?HTTP_PAYLOAD_TOO_LARGE, #{error => <<"body too large">>}, Req
             )
