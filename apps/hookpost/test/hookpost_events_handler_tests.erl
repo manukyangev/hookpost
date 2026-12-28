@@ -40,6 +40,7 @@ events_handler_test_() ->
     ]}.
 
 setup() ->
+    _ = application:load(hookpost),
     meck:new(cowboy_req, [non_strict]),
     meck:new(hookpost_db, [non_strict]),
     ok.
@@ -47,6 +48,7 @@ setup() ->
 cleanup(ok) ->
     meck:unload(hookpost_db),
     meck:unload(cowboy_req),
+    _ = application:unload(hookpost),
     ok.
 
 mock_reply() ->
@@ -68,7 +70,7 @@ create_success() ->
     meck:expect(
         cowboy_req,
         read_body,
-        fun(R) ->
+        fun(R, _Opts) ->
             Body = <<
                 "{\"url\":\"https://example.com/hook\","
                 "\"payload\":{\"a\":1}}"
@@ -95,7 +97,7 @@ create_success() ->
 create_empty_body() ->
     Req0 = #{method => <<"POST">>},
     meck:expect(cowboy_req, method, fun(_) -> <<"POST">> end),
-    meck:expect(cowboy_req, read_body, fun(R) -> {ok, <<>>, R} end),
+    meck:expect(cowboy_req, read_body, fun(R, _Opts) -> {ok, <<>>, R} end),
     mock_reply(),
     {ok, ReplyReq, create} = hookpost_events_handler:init(Req0, create),
     ?assertEqual(400, maps:get(reply_status, ReplyReq)),
@@ -107,7 +109,9 @@ create_empty_body() ->
 create_invalid_json() ->
     Req0 = #{method => <<"POST">>},
     meck:expect(cowboy_req, method, fun(_) -> <<"POST">> end),
-    meck:expect(cowboy_req, read_body, fun(R) -> {ok, <<"{bad json">>, R} end),
+    meck:expect(cowboy_req, read_body, fun(R, _Opts) ->
+        {ok, <<"{bad json">>, R}
+    end),
     mock_reply(),
     {ok, ReplyReq, create} = hookpost_events_handler:init(Req0, create),
     ?assertEqual(400, maps:get(reply_status, ReplyReq)),
@@ -119,7 +123,9 @@ create_invalid_json() ->
 create_non_object_json() ->
     Req0 = #{method => <<"POST">>},
     meck:expect(cowboy_req, method, fun(_) -> <<"POST">> end),
-    meck:expect(cowboy_req, read_body, fun(R) -> {ok, <<"[1, 2, 3]">>, R} end),
+    meck:expect(cowboy_req, read_body, fun(R, _Opts) ->
+        {ok, <<"[1, 2, 3]">>, R}
+    end),
     mock_reply(),
     {ok, ReplyReq, create} = hookpost_events_handler:init(Req0, create),
     ?assertEqual(400, maps:get(reply_status, ReplyReq)),
@@ -135,7 +141,9 @@ create_missing_fields() ->
     meck:expect(
         cowboy_req,
         read_body,
-        fun(R) -> {ok, <<"{\"url\":\"https://example.com/hook\"}">>, R} end
+        fun(R, _Opts) ->
+            {ok, <<"{\"url\":\"https://example.com/hook\"}">>, R}
+        end
     ),
     mock_reply(),
     {ok, ReplyReq, create} = hookpost_events_handler:init(Req0, create),
@@ -152,7 +160,7 @@ create_non_binary_url() ->
     meck:expect(
         cowboy_req,
         read_body,
-        fun(R) -> {ok, <<"{\"url\":123,\"payload\":{\"a\":1}}">>, R} end
+        fun(R, _Opts) -> {ok, <<"{\"url\":123,\"payload\":{\"a\":1}}">>, R} end
     ),
     mock_reply(),
     {ok, ReplyReq, create} = hookpost_events_handler:init(Req0, create),
@@ -169,7 +177,7 @@ create_null_url() ->
     meck:expect(
         cowboy_req,
         read_body,
-        fun(R) -> {ok, <<"{\"url\":null,\"payload\":{\"a\":1}}">>, R} end
+        fun(R, _Opts) -> {ok, <<"{\"url\":null,\"payload\":{\"a\":1}}">>, R} end
     ),
     mock_reply(),
     {ok, ReplyReq, create} = hookpost_events_handler:init(Req0, create),
@@ -183,7 +191,9 @@ create_null_url() ->
 create_body_too_large() ->
     Req0 = #{method => <<"POST">>},
     meck:expect(cowboy_req, method, fun(_) -> <<"POST">> end),
-    meck:expect(cowboy_req, read_body, fun(R) -> {more, <<"chunk">>, R} end),
+    meck:expect(cowboy_req, read_body, fun(R, _Opts) ->
+        {more, <<"chunk">>, R}
+    end),
     mock_reply(),
     {ok, ReplyReq, create} = hookpost_events_handler:init(Req0, create),
     ?assertEqual(413, maps:get(reply_status, ReplyReq)),
@@ -198,7 +208,7 @@ create_db_error() ->
     meck:expect(
         cowboy_req,
         read_body,
-        fun(R) ->
+        fun(R, _Opts) ->
             Body = <<
                 "{\"url\":\"https://example.com/hook\","
                 "\"payload\":{\"a\":1}}"
